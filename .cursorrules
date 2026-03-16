@@ -1,0 +1,9 @@
+Read .ai/AGENT_GUIDE.md at the start of every chat session.
+Reference .ai/context/phase6_flows.md for API contracts and step-by-step logic.
+Reference .ai/context/phase7_architecture.md for database schema and stack decisions.
+Reference .ai/context/phase5_wireframes.md for UI screen specifications.
+Follow .ai/CODING_STANDARDS.md for code style and patterns.
+After completing work, update .ai/TASK_QUEUE.md (mark tasks DONE) and .ai/HANDOFF_LOG.md.
+
+Tech stack: Next.js 15 (App Router) + Tailwind + React Query | Express + Prisma + PostgreSQL | Anthropic/Google/OpenAI SDKs
+Monorepo: apps/web (frontend), server (backend), prompts/sdlc (AI agent prompts)

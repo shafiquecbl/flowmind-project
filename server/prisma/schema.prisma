@@ -1,0 +1,166 @@
+// FlowMind Database Schema
+// Reference: docs/sdlc-phases/phase7_architecture.md Section 3
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String    @id @default(uuid()) @db.Uuid
+  email                 String    @unique @db.VarChar(255)
+  passwordHash          String    @map("password_hash") @db.VarChar(255)
+  profileType           String?   @map("profile_type") @db.VarChar(20)
+  profile               Json      @default("{}")
+  apiKeysEncrypted      Json      @default("{}") @map("api_keys_encrypted")
+  modelPreferences      Json      @default("{}") @map("model_preferences")
+  isOnboardingComplete  Boolean   @default(false) @map("is_onboarding_complete")
+  theme                 String    @default("system") @db.VarChar(10)
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  projects              Project[]
+  memories              Memory[]
+
+  @@map("users")
+}
+
+model Project {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  name         String    @db.VarChar(200)
+  clientName   String?   @map("client_name") @db.VarChar(200)
+  color        String    @default("#534AB7") @db.VarChar(20)
+  status       String    @default("discovery") @db.VarChar(20)
+  projectBrain String?   @map("project_brain") @db.Text
+  isDemo       Boolean   @default(false) @map("is_demo")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  iterations      Iteration[]
+  changeRequests  ChangeRequest[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([updatedAt])
+  @@map("projects")
+}
+
+model Iteration {
+  id         String    @id @default(uuid()) @db.Uuid
+  projectId  String    @map("project_id") @db.Uuid
+  version    String    @default("1.0") @db.VarChar(10)
+  name       String    @default("Initial") @db.VarChar(200)
+  status     String    @default("planning") @db.VarChar(20)
+  startPhase Int       @default(1) @map("start_phase")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  phases     Phase[]
+
+  @@index([projectId])
+  @@map("iterations")
+}
+
+model Phase {
+  id               String    @id @default(uuid()) @db.Uuid
+  iterationId      String    @map("iteration_id") @db.Uuid
+  phaseNumber      Int       @map("phase_number")
+  name             String    @db.VarChar(50)
+  status           String    @default("locked") @db.VarChar(20)
+  handoffCriteria  Json      @map("handoff_criteria")
+  completedAt      DateTime? @map("completed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  iteration  Iteration  @relation(fields: [iterationId], references: [id], onDelete: Cascade)
+  documents  Document[]
+  chats      Chat[]
+
+  @@unique([iterationId, phaseNumber])
+  @@index([iterationId])
+  @@index([status])
+  @@map("phases")
+}
+
+model Document {
+  id               String    @id @default(uuid()) @db.Uuid
+  phaseId          String    @map("phase_id") @db.Uuid
+  name             String    @db.VarChar(200)
+  content          String    @db.Text
+  version          Decimal   @default(1.0) @db.Decimal(3, 1)
+  changeRequestId  String?   @map("change_request_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  phase          Phase          @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  changeRequest  ChangeRequest? @relation(fields: [changeRequestId], references: [id])
+
+  @@index([phaseId])
+  @@map("documents")
+}
+
+model Chat {
+  id           String    @id @default(uuid()) @db.Uuid
+  phaseId      String    @map("phase_id") @db.Uuid
+  role         String    @db.VarChar(10)
+  content      String    @db.Text
+  modelUsed    String?   @map("model_used") @db.VarChar(50)
+  inputTokens  Int?      @map("input_tokens")
+  outputTokens Int?      @map("output_tokens")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  phase  Phase  @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+
+  @@index([phaseId, createdAt])
+  @@map("chats")
+}
+
+model ChangeRequest {
+  id                String    @id @default(uuid()) @db.Uuid
+  projectId         String    @map("project_id") @db.Uuid
+  description       String    @db.Text
+  requestedBy       String    @map("requested_by") @db.VarChar(10)
+  affectedFromPhase Int       @map("affected_from_phase")
+  impactAnalysis    Json?     @map("impact_analysis")
+  status            String    @default("pending") @db.VarChar(20)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  resolvedAt        DateTime? @map("resolved_at")
+
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  documents  Document[]
+
+  @@index([projectId])
+  @@index([status])
+  @@map("change_requests")
+}
+
+model Memory {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  category        String    @db.VarChar(30)
+  content         String    @db.Text
+  sourceProjectId String?   @map("source_project_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, category])
+  @@map("memories")
+}
+
+model LoginAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @db.VarChar(255)
+  success   Boolean
+  ipAddress String?  @map("ip_address") @db.VarChar(45)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([email, createdAt])
+  @@map("login_attempts")
+}
